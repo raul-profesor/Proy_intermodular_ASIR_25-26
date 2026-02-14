@@ -1,4 +1,10 @@
 <?php
+  // Para usar Redis como gestor de sesiones, debemos configurar PHP para que lo use. Esto se hace con las funciones ini_set() al inicio del script, antes de llamar a session_start(). 
+ 
+  ini_set('session.save_handler', 'redis');
+  ini_set('session.save_path', 'tcp://redis:6379');
+  ini_set('session.gc_maxlifetime', 3600);
+
   session_start();
   $user=($_POST["usuario"])??"";
   $password=($_POST["password"])??"";
