@@ -1,13 +1,23 @@
 FROM php:8.2-fpm-alpine
 
-# Instalar MySQL client y development tools
-RUN apk add --no-cache mysql-client mysql-dev
+# Instalar dependencias necesarias
+RUN apk add --no-cache \
+        mysql-client \
+        mysql-dev \
+        autoconf \
+        gcc \
+        g++ \
+        make \
+        bash \
+        zlib-dev \
+        openssl-dev \
+        curl-dev \
+    && pecl install redis \
+    && docker-php-ext-enable redis
 
 # Instalar extensiones PHP para MySQL
-RUN docker-php-ext-install pdo_mysql mysqli
+RUN docker-php-ext-install pdo_mysql mysqli \
+    && docker-php-ext-enable pdo_mysql
 
-# Asegurar que PDO está habilitado
-RUN docker-php-ext-enable pdo_mysql
-
-# Verificar
-RUN php -m | grep -i mysql
+# Verificar extensiones
+RUN php -m | grep -E 'mysql|redis'

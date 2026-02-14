@@ -1,70 +1,51 @@
-version: '3.8'
-
 services:
-  # Servidor Web Nginx
   nginx:
     image: nginx:alpine
-    container_name: web_nginx
     ports:
       - "80:80"
-      #- "443:443"
     volumes:
-      - ./web:/var/www/html
-      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
-      #- ./ssl:/etc/nginx/ssl
-    depends_on:
-      - php
+      - /mnt/efs/web:/var/www/html
+      - /mnt/efs/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
     networks:
       - app-network
+    deploy:
+      mode: global
+      placement:
+        constraints:
+          - node.labels.web == true
 
-  # PHP-FPM
   php:
-    build: 
-      context: ./dockerfiles
-      dockerfile: Dockerfile.web
-    container_name: web_php
+    image: br3baj3/webstack-php:latest
     volumes:
-      - ./web:/var/www/html
-      - ./php/php.ini:/usr/local/etc/php/php.ini
-    networks:
-      - app-network
-
-  # Base de datos MySQL
-  mysql:
-    image: mysql:8.0
-    container_name: web_mysql
+      - /mnt/efs/web:/var/www/html
     environment:
-      MYSQL_ROOT_PASSWORD: rootpassword
-      MYSQL_DATABASE: mvc_pdo
-      MYSQL_USER: myuser
-      MYSQL_PASSWORD: mypassword
-      MYSQL_SSL_MODE: DISABLED
-    volumes:
-      - mysql_data:/var/lib/mysql
-      - ./init.sql:/docker-entrypoint-initdb.d/init.sql
-    ports:
-      - "3306:3306"
+      - DB_HOST=${DB_HOST}
+      - DB_PORT=${DB_PORT}
     networks:
       - app-network
-
+    deploy:
+      mode: global
+      placement:
+        constraints:
+          - node.labels.web == true
   # PHPMyAdmin (opcional)
   phpmyadmin:
     image: phpmyadmin/phpmyadmin
-    container_name: web_phpmyadmin
     environment:
-      PMA_HOST: mysql
-      PMA_PORT: 3306
-      MYSQL_ROOT_PASSWORD: rootpassword
+      PMA_HOST: ${DB_HOST}
+      PMA_PORT: ${DB_PORT}
+      MYSQL_ROOT_PASSWORD: ${PMA_ROOT_PASSWORD}
     ports:
       - "8080:80"
-    depends_on:
-      - mysql
     networks:
       - app-network
-
-volumes:
-  mysql_data:
+    deploy:
+      mode: global
+      placement:
+        constraints:
+          - node.labels.web == true
 
 networks:
   app-network:
-    driver: bridge
+    external: true
+
