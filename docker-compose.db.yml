@@ -16,18 +16,18 @@ services:
       replicas: 1
       placement:
         constraints:
-          - node.labels.db == true
-    redis:
-      image: redis:7-alpine
-      container_name: redis
-      command: ["redis-server", "--appendonly", "yes"]
-      networks:
-        - app-network
-      deploy:
-        replicas: 1
-        placement:
-          constraints:
-            - node.labels.redis == true
+        - node.labels.db == true
+  redis:
+    image: redis:7-alpine
+    container_name: redis
+    command: ["redis-server", "--appendonly", "yes"]
+    networks:
+      - app-network
+    deploy:
+      replicas: 1
+      placement:
+        constraints:
+          - node.labels.redis == true
 
 volumes:
   mysql_data:

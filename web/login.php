@@ -5,6 +5,19 @@
   ini_set('session.save_path', 'tcp://redis:6379');
   ini_set('session.gc_maxlifetime', 3600);
 
+  $host = $_SERVER['HTTP_HOST'] ?? null;
+  if ($host) {
+    session_set_cookie_params([
+        'lifetime' => 0,
+        'path' => '/',
+        'domain' => $host,   // usa el host actual automáticamente
+        'secure' => isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on', // HTTPS si corresponde
+        'httponly' => true,
+        'samesite' => 'Lax'
+    ]);
+}
+
+
   session_start();
   $user=($_POST["usuario"])??"";
   $password=($_POST["password"])??"";
