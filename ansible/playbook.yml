@@ -1,0 +1,87 @@
+---
+- name: Configure Swarm Cluster and Deploy App
+  hosts: all
+  become: true
+  vars:
+    efs_id: "{{ efs_id }}"
+    region: "us-east-1"
+    mount_point: "/mnt/efs"
+
+  tasks:
+    - name: Install dependencies
+      apt:
+        name:
+          - docker.io
+          - nfs-common
+          - binutils
+          - git
+        state: present
+        update_cache: true
+
+    - name: Create mount point
+      file:
+        path: "{{ mount_point }}"
+        state: directory
+        mode: '0777'
+
+    - name: Mount EFS
+      shell: |
+        mount -t nfs4 -o nfsvers=4.1,rsize=1048576,wsize=1048576,hard,timeo=600,retrans=2,noresvport {{ efs_id }}.efs.{{ region }}.amazonaws.com:/ {{ mount_point }}
+      args:
+        creates: "{{ mount_point }}/web"
+
+    - name: Ensure EFS mount on reboot
+      lineinfile:
+        path: /etc/fstab
+        line: "{{ efs_id }}.efs.{{ region }}.amazonaws.com:/ {{ mount_point }} nfs4 nfsvers=4.1,rsize=1048576,wsize=1048576,hard,timeo=600,retrans=2,noresvport 0 0"
+
+- name: Initialize Swarm on Manager
+  hosts: manager
+  become: true
+  tasks:
+    - name: Check if Swarm is initialized
+      shell: docker info | grep "Swarm. active"
+      register: swarm_status
+      ignore_errors: true
+
+    - name: Init Swarm
+      shell: docker swarm init --advertise-addr {{ ansible_host }}
+      when: swarm_status.rc != 0
+
+    - name: Get worker join token
+      shell: docker swarm join-token -q worker
+      register: worker_token
+
+- name: Join Workers to Swarm
+  hosts: workers
+  become: true
+  tasks:
+    - name: Check if already in Swarm
+      shell: docker info | grep "Swarm. active"
+      register: swarm_status
+      ignore_errors: true
+
+    - name: Join Swarm
+      shell: docker swarm join --token {{ hostvars[groups['manager'][0]]['worker_token']['stdout'] }} {{ hostvars[groups['manager'][0]]['ansible_host'] }}:2377
+      when: swarm_status.rc != 0
+
+- name: Label Nodes and Deploy
+  hosts: manager
+  become: true
+  tasks:
+    - name: Label worker nodes
+      shell: |
+        docker node update --label-add web=true {{ hostvars[groups['workers'][0]]['inventory_hostname'] }}
+        docker node update --label-add db=true {{ hostvars[groups['workers'][1]]['inventory_hostname'] }}
+        docker node update --label-add redis=true {{ hostvars[groups['workers'][1]]['inventory_hostname'] }}
+      ignore_errors: true
+
+    - name: Create network
+      shell: docker network create --driver overlay app-network
+      ignore_errors: true
+
+    - name: Deploy Stacks
+      shell: |
+        cd {{ mount_point }}
+        docker stack deploy -c docker-compose.db.yml db_stack
+        docker stack deploy -c docker-compose.yml app_stack

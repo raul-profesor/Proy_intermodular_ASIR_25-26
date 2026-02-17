@@ -1,0 +1,7 @@
+[manager]
+manager_node ansible_host=${manager_ip} ansible_user=admin ansible_ssh_private_key_file=${private_key}
+
+[workers]
+%{ for index, ip in worker_ips ~}
+worker${index} ansible_host=${ip} ansible_user=admin ansible_ssh_private_key_file=${private_key}
+%{ endfor ~}
